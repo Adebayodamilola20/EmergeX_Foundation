@@ -18,6 +18,7 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - docs: add harness smoke quick start path and CI smoke job (#1228)
 
 ### Fixed
+- **`bun run dev` crashed with `spawn pnpm ENOENT`** - `@types/node` was missing from `devDependencies`, so Next.js tried to install it automatically. It picks a package manager from the lockfile, found a stale `pnpm-lock.yaml` next to `bun.lock`, and spawned `pnpm`, which is not installed. Added `@types/node`, and removed `pnpm-lock.yaml` and `pnpm-workspace.yaml`: nothing in the repository referenced pnpm, every CI workflow runs `bun install`, and `package.json` already declares `workspaces`. `next dev` now starts in ~650ms.
 - **Onboarding showed an empty question on first run** - The splash timer in `apps/tui/src/app.tsx` switched to the onboarding view without loading a question. The init path deliberately skips the view switch while the splash is up and leaves the transition to that timer, so `currentOnboardingQuestion` stayed `null` and `OnboardingScreen` mounted with an empty bordered box above "Type your answer and press Enter". Every first-run user was asked to answer a question that was never displayed. The timer now loads the first question and seeds the step list before switching views.
 
 ### Changed

@@ -11,14 +11,14 @@ export const CHOICES: { answer: ApprovalAnswer; label: string }[] = [
 	{ answer: "yes", label: "Yes" },
 	{
 		answer: "always",
-		label: "Yes, and don't ask again for this kind of action",
+		label: "Always yes for this kind of action",
 	},
 	{ answer: "no", label: "No" },
 ];
 
 const MAX_TITLE_ROWS = 4;
 /** Rows needed for everything here except the diff. */
-const OTHER_ROWS = 17;
+const OTHER_ROWS = 19;
 
 interface Props {
 	call: ToolCall;
@@ -30,10 +30,16 @@ interface Props {
 
 export function Approval({ call, selected, width, height }: Props) {
 	const { verb, target } = describeTool(call);
-	const title = layout({ text: `${verb} ${target}?`, cursor: 0 }, width);
+	const title = layout({ text: `${verb} ${target}?`, cursor: 0 }, width - 4);
 	const hidden = title.length - MAX_TITLE_ROWS;
 	return (
-		<Box flexDirection="column">
+		<Box
+			width={width}
+			flexDirection="column"
+			borderStyle="round"
+			borderColor="yellow"
+			paddingX={1}
+		>
 			{title.slice(0, MAX_TITLE_ROWS).map((row, i) => (
 				<AppText key={i} bold wrap="truncate-end">
 					{row.text}

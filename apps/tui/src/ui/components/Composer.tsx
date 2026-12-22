@@ -6,6 +6,8 @@ import { type Draft, type Row, layout, windowRows } from "../editor.js";
 import { ACCENT } from "../theme.js";
 
 const MAX_ROWS = 8;
+/** Border, padding, prompt mark, and the cursor after the last letter. */
+const CHROME = 7;
 
 function InputRow({ text, cursor }: Row) {
 	if (cursor === null) {
@@ -31,17 +33,25 @@ interface Props {
 export function Composer({ draft, commands, selected, width }: Props) {
 	return (
 		<Box flexDirection="column">
-			<Box>
+			<Box width={width} borderStyle="round" borderColor={ACCENT} paddingX={1}>
 				<Box flexShrink={0} marginRight={1}>
 					<AppText bold color={ACCENT}>
 						{">"}
 					</AppText>
 				</Box>
 				<Box flexDirection="column">
-					{/* Room for the prompt mark, and for the cursor after the last letter. */}
-					{windowRows(layout(draft, width - 3), MAX_ROWS).map((row, i) => (
-						<InputRow key={i} text={row.text} cursor={row.cursor} />
-					))}
+					{draft.text ? (
+						windowRows(layout(draft, width - CHROME), MAX_ROWS).map(
+							(row, i) => (
+								<InputRow key={i} text={row.text} cursor={row.cursor} />
+							),
+						)
+					) : (
+						<AppText wrap="truncate-end">
+							<AppText inverse> </AppText>
+							<MutedText> Ask anything, or type / for commands</MutedText>
+						</AppText>
+					)}
 				</Box>
 			</Box>
 			{commands.length > 0 && (

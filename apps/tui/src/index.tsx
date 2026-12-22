@@ -6,14 +6,18 @@
  * all work the way they do everywhere else.
  */
 
+import { execFileSync } from "node:child_process";
 import * as os from "node:os";
 import { render } from "ink";
 import React from "react";
 import pkg from "../../../package.json";
 import { type ParsedTuiCli, parseTuiArgv } from "./lib/tui-cli.js";
 import { Screen } from "./ui/Screen.js";
+import { Splash } from "./ui/components/Splash.js";
 import { createPreviewEngine } from "./ui/preview-engine.js";
 
+const ALT_SCREEN_ON = "\x1b[?1049h\x1b[H";
+const ALT_SCREEN_OFF = "\x1b[?1049l";
 const BRACKETED_PASTE_ON = "\x1b[?2004h";
 const BRACKETED_PASTE_OFF = "\x1b[?2004l";
 
@@ -44,13 +48,48 @@ const directory =
 		: cwd;
 const engine = createPreviewEngine();
 
+function currentBranch(): string | undefined {
+	try {
+		const out = execFileSync("git", ["branch", "--show-current"], {
+			encoding: "utf8",
+			stdio: ["ignore", "pipe", "ignore"],
+			timeout: 1000,
+		});
+		return out.trim() || undefined;
+	} catch {
+		return undefined; // Not a git repository.
+	}
+}
+
+/** Shown on the alternate screen, so it leaves nothing behind in scrollback. */
+async function showSplash(): Promise<void> {
+	let quit = false;
+	const leave = () => process.stdout.write(ALT_SCREEN_OFF);
+	process.on("exit", leave);
+	process.stdout.write(ALT_SCREEN_ON);
+	const splash = render(
+		<Splash
+			onQuit={() => {
+				quit = true;
+			}}
+		/>,
+		{ exitOnCtrlC: false },
+	);
+	await splash.waitUntilExit();
+	process.off("exit", leave);
+	leave();
+	if (quit) process.exit(0);
+}
+
+await showSplash();
+
 process.stdout.write(BRACKETED_PASTE_ON);
 process.on("exit", () => process.stdout.write(BRACKETED_PASTE_OFF));
 
 const app = render(
 	<Screen
 		engine={engine}
-		header={{ version: pkg.version, directory }}
+		header={{ version: pkg.version, directory, branch: currentBranch() }}
 		notices={unusedOptions(parseTuiArgv(process.argv.slice(2)))}
 	/>,
 	{ exitOnCtrlC: false },

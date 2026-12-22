@@ -5,10 +5,8 @@ import { HELP, matchCommands } from "./commands.js";
 import { Approval, CHOICES } from "./components/Approval.js";
 import { Composer } from "./components/Composer.js";
 import { Footer } from "./components/Footer.js";
-import {
-	type HeaderInfo,
-	TranscriptItem,
-} from "./components/TranscriptItem.js";
+import { TranscriptItem } from "./components/TranscriptItem.js";
+import type { HeaderInfo } from "./components/Welcome.js";
 import { Working } from "./components/Working.js";
 import * as edit from "./editor.js";
 import type { Engine } from "./engine.js";
@@ -18,6 +16,9 @@ import { useConversation } from "./useConversation.js";
 /** Ignore keys briefly when a question appears, in case someone is mid-word. */
 const APPROVAL_GUARD_MS = 400;
 const EXIT_WINDOW_MS = 2000;
+const RESIZE_SETTLE_MS = 150;
+/** Clears what is visible, but keeps the terminal's scrollback. */
+const CLEAR_SCREEN = "\x1b[2J\x1b[H";
 
 interface Props {
 	engine: Engine;
@@ -34,13 +35,29 @@ export function Screen({ engine, header, notices = [] }: Props) {
 
 	const [columns, setColumns] = useState(stdout.columns || 80);
 	const [height, setHeight] = useState(stdout.rows || 24);
+	// Terminals re-wrap boxes when the window narrows, which leaves broken borders
+	// behind. Once resizing settles, draw the conversation again at the new width.
+	const [redraws, setRedraws] = useState(0);
 	useEffect(() => {
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		let width = stdout.columns;
+		let changed = false;
 		const onResize = () => {
 			setColumns(stdout.columns || 80);
 			setHeight(stdout.rows || 24);
+			changed ||= stdout.columns !== width;
+			width = stdout.columns;
+			if (!changed) return;
+			clearTimeout(timer);
+			timer = setTimeout(() => {
+				changed = false;
+				stdout.write(CLEAR_SCREEN);
+				setRedraws((n) => n + 1);
+			}, RESIZE_SETTLE_MS);
 		};
 		stdout.on("resize", onResize);
 		return () => {
+			clearTimeout(timer);
 			stdout.off("resize", onResize);
 		};
 	}, [stdout]);
@@ -85,7 +102,7 @@ export function Screen({ engine, header, notices = [] }: Props) {
 		if (name === "exit") exit();
 		else if (name === "help") chat.add({ kind: "assistant", text: HELP });
 		else if (name === "clear") {
-			stdout.write("\x1b[2J\x1b[H");
+			stdout.write(CLEAR_SCREEN);
 			chat.clear();
 		} else {
 			chat.add({
@@ -209,7 +226,7 @@ export function Screen({ engine, header, notices = [] }: Props) {
 
 	return (
 		<>
-			<Static key={state.epoch} items={state.items}>
+			<Static key={`${state.epoch}-${redraws}`} items={state.items}>
 				{(item) => (
 					<TranscriptItem
 						key={item.key}

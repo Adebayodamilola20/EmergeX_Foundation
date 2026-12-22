@@ -9,11 +9,7 @@ import { ACCENT } from "../theme.js";
 import type { Item } from "../transcript.js";
 import { Markdown, Prose } from "./Markdown.js";
 import { ToolRow } from "./ToolRow.js";
-
-export interface HeaderInfo {
-	version: string;
-	directory: string;
-}
+import { type HeaderInfo, Welcome } from "./Welcome.js";
 
 interface Props {
 	item: Item;
@@ -24,17 +20,7 @@ interface Props {
 function Body({ item, header, width }: Props) {
 	switch (item.kind) {
 		case "header":
-			return (
-				<Box flexDirection="column">
-					<AppText>
-						<AppText bold color={ACCENT}>
-							emergex
-						</AppText>
-						<AppText dimColor>{`  v${header.version}`}</AppText>
-					</AppText>
-					<MutedText wrap="truncate-middle">{header.directory}</MutedText>
-				</Box>
-			);
+			return <Welcome header={header} width={width} />;
 		case "user":
 			return (
 				<Box>

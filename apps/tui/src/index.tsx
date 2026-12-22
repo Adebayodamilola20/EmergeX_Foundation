@@ -1,73 +1,60 @@
 #!/usr/bin/env bun
 /**
- * emergex Code - Terminal UI
+ * emergex terminal UI entry point.
  *
- * A structured agentic coding environment.
- * Built with Ink (React for CLI).
+ * Draws into the normal terminal buffer, so scrolling, selecting and copying
+ * all work the way they do everywhere else.
  */
 
-import React from "react";
+import * as os from "node:os";
 import { render } from "ink";
-import { App } from "./app.js";
-import { enableInfiniteMode } from "../../../packages/permissions/index.js";
-import { parseTuiArgv } from "./lib/tui-cli.js";
+import React from "react";
+import pkg from "../../../package.json";
+import { type ParsedTuiCli, parseTuiArgv } from "./lib/tui-cli.js";
+import { Screen } from "./ui/Screen.js";
+import { createPreviewEngine } from "./ui/preview-engine.js";
 
-const argv = process.argv.slice(2);
-const parsed = parseTuiArgv(argv);
+const BRACKETED_PASTE_ON = "\x1b[?2004h";
+const BRACKETED_PASTE_OFF = "\x1b[?2004l";
 
-// Log training proxy status if active
-const trainingProxyUrl = process.env.TRAINING_PROXY_URL;
-if (trainingProxyUrl) {
-  console.log(`\x1b[36mTraining proxy: active (${trainingProxyUrl})\x1b[0m`);
+/** Say so when someone passes an option that has no effect yet. */
+function unusedOptions(cli: ParsedTuiCli): string[] {
+	const used = [
+		cli.model && "--model",
+		cli.provider && "--provider",
+		cli.sessionResume && "--resume",
+		cli.sessionName && "--name",
+		cli.yes && "--yes",
+		cli.infiniteFlag && "--infinite",
+	].filter(Boolean);
+	if (used.length === 0) return [];
+	return [`${used.join(", ")} won't do anything until a model is connected.`];
 }
 
-const hasInfiniteFlag = parsed.infiniteFlag;
-if (hasInfiniteFlag) {
-  enableInfiniteMode();
-  console.log("\x1b[33m[∞] Infinite Loop mode enabled\x1b[0m\n");
+if (!process.stdin.isTTY || !process.stdout.isTTY) {
+	console.error("emergex needs an interactive terminal.");
+	process.exit(1);
 }
 
-const command = parsed.positional[0] || "repl";
-const passthroughArgs = parsed.positional.slice(1);
+const home = os.homedir();
+const cwd = process.cwd();
+const directory =
+	cwd === home || cwd.startsWith(`${home}/`)
+		? `~${cwd.slice(home.length)}`
+		: cwd;
+const engine = createPreviewEngine();
 
-// Fullscreen: switch to the alternate screen buffer (like vim/htop) so Ink owns
-// a clean, fixed viewport. Without this, shell output above the app breaks Ink's
-// erase-and-redraw line accounting and stale characters bleed into every frame.
-const ALT_SCREEN_ENTER = "\x1b[?1049h\x1b[H\x1b[2J";
-const ALT_SCREEN_EXIT = "\x1b[?1049l";
-const isTTY = Boolean(process.stdout.isTTY);
+process.stdout.write(BRACKETED_PASTE_ON);
+process.on("exit", () => process.stdout.write(BRACKETED_PASTE_OFF));
 
-if (isTTY) {
-  process.stdout.write(ALT_SCREEN_ENTER);
-}
-
-const restoreScreen = () => {
-  if (isTTY) {
-    process.stdout.write(ALT_SCREEN_EXIT);
-  }
-};
-// Restore the normal buffer on every exit path (clean exit, crash, signal)
-process.on("exit", restoreScreen);
-
-// Render the TUI
-const instance = render(
-  <App
-    initialCommand={command}
-    args={passthroughArgs}
-    sessionName={parsed.sessionName}
-    sessionResume={parsed.sessionResume}
-    cliProvider={parsed.provider}
-    cliModel={parsed.model}
-    cliAutoApprove={parsed.yes}
-  />,
+const app = render(
+	<Screen
+		engine={engine}
+		header={{ version: pkg.version, directory }}
+		notices={unusedOptions(parseTuiArgv(process.argv.slice(2)))}
+	/>,
+	{ exitOnCtrlC: false },
 );
 
-// A resize re-wraps every line, invalidating Ink's previous-frame line count.
-// Clear the screen so the next paint starts from a known-clean state.
-if (isTTY) {
-  process.stdout.on("resize", () => {
-    process.stdout.write("\x1b[2J\x1b[H");
-  });
-}
-
-instance.waitUntilExit().then(restoreScreen, restoreScreen);
+await app.waitUntilExit();
+process.exit(0);

@@ -61,6 +61,32 @@ describe("editor", () => {
 	});
 });
 
+describe("layout", () => {
+	test("breaks at spaces and keeps every character", () => {
+		const rows = edit.layout(at("one two three"), 8);
+		expect(rows.map((r) => r.text)).toEqual(["one two ", "three"]);
+		expect(rows.map((r) => r.cursor)).toEqual([null, 5]);
+	});
+
+	test("breaks a word that can't fit, and keeps blank lines", () => {
+		expect(edit.layout(at("abcdef", 0), 4).map((r) => r.text)).toEqual([
+			"abcd",
+			"ef",
+		]);
+		expect(edit.layout(at("a\n\nb"), 9).map((r) => r.text)).toEqual([
+			"a",
+			"",
+			"b",
+		]);
+	});
+
+	test("a huge single line stays within the window, with the cursor in view", () => {
+		const rows = edit.windowRows(edit.layout(at("word ".repeat(600)), 73), 8);
+		expect(rows).toHaveLength(8);
+		expect(rows.at(-1)?.cursor).not.toBeNull();
+	});
+});
+
 describe("transcript", () => {
 	const call = { id: "1", name: "read_file", args: { path: "a.ts" } };
 

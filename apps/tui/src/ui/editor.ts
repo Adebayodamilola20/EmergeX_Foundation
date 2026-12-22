@@ -111,3 +111,46 @@ export function readChunk(raw: string, pasting: boolean): Chunk {
 		.replace(/[\x00-\x09\x0b-\x1f\x7f]/g, "");
 	return { text: s, submit, pasting: inPaste };
 }
+
+export interface Row {
+	text: string;
+	/** Where the cursor sits in this row, if it's here. */
+	cursor: number | null;
+}
+
+/** Break text into the rows it fills on screen, preferring to break at spaces. */
+export function layout(d: Draft, width: number): Row[] {
+	const limit = Math.max(2, width);
+	const starts: number[] = [];
+	let offset = 0;
+	for (const line of d.text.split("\n")) {
+		let start = offset;
+		let used = 0;
+		let afterSpace = -1;
+		starts.push(start);
+		for (const { segment, index } of segmenter.segment(line)) {
+			const at = offset + index;
+			const size = Bun.stringWidth(segment);
+			if (used + size > limit) {
+				start = afterSpace > start ? afterSpace : at;
+				starts.push(start);
+				used = Bun.stringWidth(d.text.slice(start, at));
+			}
+			used += size;
+			if (segment === " ") afterSpace = at + 1;
+		}
+		offset += line.length + 1;
+	}
+	const current = starts.findLastIndex((s) => s <= d.cursor);
+	return starts.map((start, i) => ({
+		text: d.text.slice(start, starts[i + 1]).replace(/\n$/, ""),
+		cursor: i === current ? d.cursor - start : null,
+	}));
+}
+
+/** The rows to show when there isn't room for all of them. */
+export function windowRows(rows: Row[], max: number): Row[] {
+	const current = rows.findIndex((r) => r.cursor !== null);
+	const start = Math.max(0, Math.min(current - max + 1, rows.length - max));
+	return rows.slice(start, start + max);
+}

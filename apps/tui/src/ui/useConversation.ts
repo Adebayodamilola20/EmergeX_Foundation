@@ -88,5 +88,7 @@ export function useConversation(engine: Engine, notices: string[]) {
 		[],
 	);
 
-	return { state, approval, send, stop, clear, add };
+	const isBusy = useCallback(() => turn.current !== null, []);
+
+	return { state, approval, send, stop, clear, add, isBusy };
 }

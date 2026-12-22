@@ -1,6 +1,7 @@
 import { Box } from "ink";
 import React from "react";
-import { AppText } from "../../components/primitives/index.js";
+import { AppText, WarningText } from "../../components/primitives/index.js";
+import { layout } from "../editor.js";
 import type { ApprovalAnswer, ToolCall } from "../engine.js";
 import { describeTool } from "../format.js";
 import { ACCENT } from "../theme.js";
@@ -15,15 +16,33 @@ export const CHOICES: { answer: ApprovalAnswer; label: string }[] = [
 	{ answer: "no", label: "No" },
 ];
 
-export function Approval({
-	call,
-	selected,
-}: { call: ToolCall; selected: number }) {
+const MAX_TITLE_ROWS = 4;
+/** Rows needed for everything here except the diff. */
+const OTHER_ROWS = 17;
+
+interface Props {
+	call: ToolCall;
+	selected: number;
+	width: number;
+	/** Terminal height, so the choices always stay on screen. */
+	height: number;
+}
+
+export function Approval({ call, selected, width, height }: Props) {
 	const { verb, target } = describeTool(call);
+	const title = layout({ text: `${verb} ${target}?`, cursor: 0 }, width);
+	const hidden = title.length - MAX_TITLE_ROWS;
 	return (
 		<Box flexDirection="column">
-			<AppText bold wrap="wrap">{`${verb} ${target}?`}</AppText>
-			<Diff call={call} />
+			{title.slice(0, MAX_TITLE_ROWS).map((row, i) => (
+				<AppText key={i} bold wrap="truncate-end">
+					{row.text}
+				</AppText>
+			))}
+			{hidden > 0 && (
+				<WarningText>{`${hidden} more lines not shown`}</WarningText>
+			)}
+			<Diff call={call} maxLines={Math.max(2, height - OTHER_ROWS)} />
 			<Box flexDirection="column" marginTop={1}>
 				{CHOICES.map((c, i) => (
 					<AppText

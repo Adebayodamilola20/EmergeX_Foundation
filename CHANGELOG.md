@@ -9,10 +9,10 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Changed
-- **TUI redesigned from scratch (preview)** - `bun run tui` now opens straight to a prompt: one conversation, one input, one footer line. Removed onboarding questions, profile and guest details, tabs, the mode row, the boxed status bar and the shortcut row. It draws in the normal terminal buffer, so scrollback and copy work. The new code is in `apps/tui/src/ui/`. **It is not connected to a model yet:** replies come from a scripted preview engine that never touches files, and the footer says so. The previous UI is still in `apps/tui/src/app.tsx` but is no longer launched.
-
 - feat: ExtensionCrafter — autonomous source-to-extension agent (#1254)
+
+### Changed
+- **TUI redesigned from scratch (preview)** - `bun run tui` now opens straight to a prompt: one conversation, one input, one footer line. Removed onboarding questions, profile and guest details, tabs, the mode row, the boxed status bar and the shortcut row. It draws in the normal terminal buffer, so scrollback and copy work. The new code is in `apps/tui/src/ui/`. **It is not connected to a model yet:** replies come from a scripted preview engine that never touches files, and the footer says so. The previous UI is still in `apps/tui/src/app.tsx` but is no longer launched. `emergex` no longer clears the terminal or prints a banner first, and it now opens in the folder you ran it from instead of its own install folder.
 
 ### CI
 - **Test step scoped to source** - The `Test` job ran a bare `bun test` from the repo root, which collected the 44 fixture suites under `benchmarks/categories/*/tests/`. Those import their subject from `WORK_DIR` (model-generated code) and fail by design when it is absent, so CI reported 438 failures on every run and could never pass regardless of the change under test. `npm test` is now `bun test packages apps`, benchmark fixtures moved to `bun run test:benchmarks`, and `benchmarks/README.md` documents the split. (#3)

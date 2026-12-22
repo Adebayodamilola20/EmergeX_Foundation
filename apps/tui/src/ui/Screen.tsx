@@ -33,8 +33,12 @@ export function Screen({ engine, header, notices = [] }: Props) {
 	const busy = state.startedAt !== null;
 
 	const [columns, setColumns] = useState(stdout.columns || 80);
+	const [height, setHeight] = useState(stdout.rows || 24);
 	useEffect(() => {
-		const onResize = () => setColumns(stdout.columns || 80);
+		const onResize = () => {
+			setColumns(stdout.columns || 80);
+			setHeight(stdout.rows || 24);
+		};
 		stdout.on("resize", onResize);
 		return () => {
 			stdout.off("resize", onResize);
@@ -45,9 +49,14 @@ export function Screen({ engine, header, notices = [] }: Props) {
 	// The ref is the truth: several keys can arrive before React renders once.
 	const draftRef = useRef(edit.EMPTY);
 	const [draft, showDraft] = useState(edit.EMPTY);
-	const [selected, setSelected] = useState(0);
+	const selectedRef = useRef(0);
+	const [selected, showSelected] = useState(0);
+	const select = (n: number) => {
+		selectedRef.current = n;
+		showSelected(n);
+	};
 	const setDraft = (d: edit.Draft) => {
-		if (d.text !== draftRef.current.text) setSelected(0);
+		if (d.text !== draftRef.current.text) select(0);
 		draftRef.current = d;
 		showDraft(d);
 	};
@@ -65,7 +74,9 @@ export function Screen({ engine, header, notices = [] }: Props) {
 	}, [exitArmed]);
 
 	useEffect(() => {
-		if (approval) setSelected(0);
+		if (!approval) return;
+		selectedRef.current = 0;
+		showSelected(0);
 	}, [approval]);
 
 	const commands = busy ? [] : matchCommands(draft.text);
@@ -87,13 +98,13 @@ export function Screen({ engine, header, notices = [] }: Props) {
 	function submit() {
 		const text = draftRef.current.text.trim();
 		// While a reply is running, the draft stays put until it can be sent.
-		if (!text || busy) return;
-		const matches = matchCommands(text);
+		if (!text || chat.isBusy()) return;
+		const match = matchCommands(text)[selectedRef.current];
 		const command = text.match(/^\/(\S*)$/)?.[1];
 		if (history.current.at(-1) !== text) history.current.push(text);
 		historyAt.current = history.current.length;
 		setDraft(edit.EMPTY);
-		if (command !== undefined) runCommand(matches[selected]?.name ?? command);
+		if (command !== undefined) runCommand(match?.name ?? command);
 		else void chat.send(text);
 	}
 
@@ -121,9 +132,11 @@ export function Screen({ engine, header, notices = [] }: Props) {
 		if (approval) {
 			if (Date.now() - approval.askedAt < APPROVAL_GUARD_MS) return;
 			const last = CHOICES.length - 1;
-			if (key.upArrow) return setSelected((s) => (s === 0 ? last : s - 1));
-			if (key.downArrow) return setSelected((s) => (s === last ? 0 : s + 1));
-			if (key.return) return approval.answer(CHOICES[selected].answer);
+			const now = selectedRef.current;
+			if (key.upArrow) return select(now === 0 ? last : now - 1);
+			if (key.downArrow) return select(now === last ? 0 : now + 1);
+			if (key.return)
+				return approval.answer(CHOICES[selectedRef.current].answer);
 			if (key.escape) return approval.answer("no");
 			const choice = CHOICES[Number(input) - 1];
 			if (choice) approval.answer(choice.answer);
@@ -139,18 +152,18 @@ export function Screen({ engine, header, notices = [] }: Props) {
 				return setDraft(edit.insert(d, "\n"));
 			return submit();
 		}
+		const offered = chat.isBusy() ? [] : matchCommands(d.text);
 		if (key.tab) {
-			const match = commands[selected];
+			const match = offered[selectedRef.current];
 			if (match)
 				setDraft({ text: `/${match.name}`, cursor: match.name.length + 1 });
 			return;
 		}
 		if (key.upArrow || key.downArrow) {
 			const direction = key.upArrow ? -1 : 1;
-			if (commands.length > 0 && historyAt.current === history.current.length) {
-				return setSelected(
-					(s) => (s + direction + commands.length) % commands.length,
-				);
+			if (offered.length > 0 && historyAt.current === history.current.length) {
+				const count = offered.length;
+				return select((selectedRef.current + direction + count) % count);
 			}
 			const moved = edit.vertical(d, direction);
 			return moved ? setDraft(moved) : browseHistory(direction);
@@ -208,14 +221,24 @@ export function Screen({ engine, header, notices = [] }: Props) {
 			</Static>
 			<Stack width={width} paddingX={2} marginTop={1} gap={1}>
 				{approval ? (
-					<Approval call={approval.call} selected={selected} />
+					<Approval
+						call={approval.call}
+						selected={selected}
+						width={width - 4}
+						height={height}
+					/>
 				) : (
 					state.startedAt !== null && (
 						<Working running={state.running} startedAt={state.startedAt} />
 					)
 				)}
 				{!approval && (
-					<Composer draft={draft} commands={commands} selected={selected} />
+					<Composer
+						draft={draft}
+						commands={commands}
+						selected={selected}
+						width={width - 4}
+					/>
 				)}
 				<Footer left={engine.label} right={hint} />
 			</Stack>

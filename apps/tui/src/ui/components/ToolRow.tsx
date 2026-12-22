@@ -14,13 +14,17 @@ const DOT = {
 	running: { color: "yellow", dimColor: false },
 } as const;
 
-export function Diff({ call }: { call: ToolCall }) {
+export function Diff({
+	call,
+	maxLines = MAX_LINES,
+}: { call: ToolCall; maxLines?: number }) {
+	const limit = Math.min(maxLines, MAX_LINES);
 	const lines = diffOf(call);
 	if (lines.length === 0) return null;
-	const hidden = lines.length - MAX_LINES;
+	const hidden = lines.length - limit;
 	return (
 		<Box flexDirection="column" paddingLeft={4}>
-			{lines.slice(0, MAX_LINES).map((l, i) => (
+			{lines.slice(0, limit).map((l, i) => (
 				<AppText
 					key={i}
 					color={l.sign === "+" ? "green" : "red"}

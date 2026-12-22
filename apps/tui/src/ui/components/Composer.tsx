@@ -2,34 +2,18 @@ import { Box } from "ink";
 import React from "react";
 import { AppText, MutedText } from "../../components/primitives/index.js";
 import type { Command } from "../commands.js";
-import type { Draft } from "../editor.js";
+import { type Draft, type Row, layout, windowRows } from "../editor.js";
 import { ACCENT } from "../theme.js";
 
-const MAX_LINES = 8;
+const MAX_ROWS = 8;
 
-/** Keep long drafts from pushing the conversation off screen. */
-function visibleLines(draft: Draft) {
-	const lines: { text: string; cursor: number | null }[] = [];
-	let offset = 0;
-	let current = 0;
-	for (const text of draft.text.split("\n")) {
-		const here = draft.cursor >= offset && draft.cursor <= offset + text.length;
-		if (here) current = lines.length;
-		lines.push({ text, cursor: here ? draft.cursor - offset : null });
-		offset += text.length + 1;
+function InputRow({ text, cursor }: Row) {
+	if (cursor === null) {
+		return <AppText wrap="truncate-end">{text || " "}</AppText>;
 	}
-	const start = Math.max(
-		0,
-		Math.min(current - MAX_LINES + 1, lines.length - MAX_LINES),
-	);
-	return lines.slice(start, start + MAX_LINES);
-}
-
-function Line({ text, cursor }: { text: string; cursor: number | null }) {
-	if (cursor === null) return <AppText wrap="wrap">{text || " "}</AppText>;
 	const under = String.fromCodePoint(text.codePointAt(cursor) ?? 32);
 	return (
-		<AppText wrap="wrap">
+		<AppText wrap="truncate-end">
 			{text.slice(0, cursor)}
 			<AppText inverse>{under}</AppText>
 			{text.slice(cursor + under.length)}
@@ -41,9 +25,10 @@ interface Props {
 	draft: Draft;
 	commands: Command[];
 	selected: number;
+	width: number;
 }
 
-export function Composer({ draft, commands, selected }: Props) {
+export function Composer({ draft, commands, selected, width }: Props) {
 	return (
 		<Box flexDirection="column">
 			<Box>
@@ -53,8 +38,9 @@ export function Composer({ draft, commands, selected }: Props) {
 					</AppText>
 				</Box>
 				<Box flexDirection="column">
-					{visibleLines(draft).map((l, i) => (
-						<Line key={i} {...l} />
+					{/* Room for the prompt mark, and for the cursor after the last letter. */}
+					{windowRows(layout(draft, width - 3), MAX_ROWS).map((row, i) => (
+						<InputRow key={i} text={row.text} cursor={row.cursor} />
 					))}
 				</Box>
 			</Box>

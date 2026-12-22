@@ -12,6 +12,9 @@ import { render } from "ink";
 import React from "react";
 import pkg from "../../../package.json";
 import { type ParsedTuiCli, parseTuiArgv } from "./lib/tui-cli.js";
+import { createLocalEngine } from "./local/engine.js";
+import { saveModel, savedModel } from "./local/settings.js";
+import { stopAllCommands } from "./local/tools.js";
 import { Screen } from "./ui/Screen.js";
 import { Splash } from "./ui/components/Splash.js";
 import { createPreviewEngine } from "./ui/preview-engine.js";
@@ -24,15 +27,16 @@ const BRACKETED_PASTE_OFF = "\x1b[?2004l";
 /** Say so when someone passes an option that has no effect yet. */
 function unusedOptions(cli: ParsedTuiCli): string[] {
 	const used = [
-		cli.model && "--model",
-		cli.provider && "--provider",
+		cli.provider && cli.provider !== "ollama" && "--provider",
 		cli.sessionResume && "--resume",
 		cli.sessionName && "--name",
 		cli.yes && "--yes",
 		cli.infiniteFlag && "--infinite",
 	].filter(Boolean);
 	if (used.length === 0) return [];
-	return [`${used.join(", ")} won't do anything until a model is connected.`];
+	return [
+		`${used.join(", ")} doesn't work in the new interface yet, so it was ignored.`,
+	];
 }
 
 if (!process.stdin.isTTY || !process.stdout.isTTY) {
@@ -46,7 +50,24 @@ const directory =
 	cwd === home || cwd.startsWith(`${home}/`)
 		? `~${cwd.slice(home.length)}`
 		: cwd;
-const engine = createPreviewEngine();
+const argv = process.argv.slice(2);
+const cli = parseTuiArgv(argv);
+const local = argv.includes("--preview")
+	? null
+	: createLocalEngine({
+			directory: cwd,
+			model: cli.model ?? savedModel(),
+			onModelChosen: saveModel,
+		});
+const engine = local ?? createPreviewEngine();
+// Loading the model takes a while, so begin while the opening screen is up.
+const startup = local?.start();
+startup?.catch(() => {}); // The screen reports it once it's there to do so.
+
+process.on("exit", stopAllCommands);
+for (const signal of ["SIGHUP", "SIGTERM"] as const) {
+	process.on(signal, () => process.exit(1));
+}
 
 function currentBranch(): string | undefined {
 	try {
@@ -90,7 +111,8 @@ const app = render(
 	<Screen
 		engine={engine}
 		header={{ version: pkg.version, directory, branch: currentBranch() }}
-		notices={unusedOptions(parseTuiArgv(process.argv.slice(2)))}
+		startup={startup}
+		notices={unusedOptions(cli)}
 	/>,
 	{ exitOnCtrlC: false },
 );

@@ -7,6 +7,7 @@ export interface Command {
 
 export const COMMANDS: Command[] = [
 	{ name: "help", description: "Show commands and keys" },
+	{ name: "model", description: "Choose which model answers" },
 	{ name: "clear", description: "Start a new conversation" },
 	{ name: "exit", description: "Close emergex" },
 ];

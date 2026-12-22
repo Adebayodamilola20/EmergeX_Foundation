@@ -1,6 +1,6 @@
 /**
- * A scripted stand-in for the agent, so the UI can be used before a model is
- * connected. It never reads, writes or runs anything.
+ * A scripted stand-in for a model, for trying the UI with --preview.
+ * It never reads, writes or runs anything.
  */
 
 import type { Engine, EngineEvents, ToolCall } from "./engine.js";
@@ -66,6 +66,7 @@ export function createPreviewEngine(speed = 1): Engine {
 		if (!alwaysEdit) {
 			const answer = await ev.askApproval(EDIT);
 			if (answer === "no") {
+				ev.onToolDenied(EDIT);
 				ev.onText("Okay, I left the file alone. What would you like instead?");
 				return;
 			}
@@ -115,6 +116,7 @@ export function createPreviewEngine(speed = 1): Engine {
 
 	return {
 		label: "preview, no model connected",
+		subscribe: () => () => {},
 		async send(_text, events, signal) {
 			await turns[turn++ % turns.length](events, signal);
 		},

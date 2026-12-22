@@ -11,6 +11,7 @@ const DOT = {
 	ok: { color: "green", dimColor: false },
 	failed: { color: "red", dimColor: false },
 	stopped: { color: undefined, dimColor: true },
+	denied: { color: undefined, dimColor: true },
 	running: { color: "yellow", dimColor: false },
 } as const;
 
@@ -47,7 +48,12 @@ interface Props {
 
 export function ToolRow({ call, status, summary, detail }: Props) {
 	const { verb, target } = describeTool(call);
-	const note = status === "stopped" ? "stopped" : summary;
+	const note =
+		status === "stopped"
+			? "stopped"
+			: status === "denied"
+				? "not done, you said no"
+				: summary;
 	return (
 		<Box flexDirection="column">
 			<Box>

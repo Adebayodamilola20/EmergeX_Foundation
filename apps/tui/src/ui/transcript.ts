@@ -2,7 +2,7 @@
 
 import type { ToolCall, ToolResult } from "./engine.js";
 
-export type ToolStatus = "ok" | "failed" | "stopped";
+export type ToolStatus = "ok" | "failed" | "stopped" | "denied";
 
 export type NewItem =
 	| { kind: "header" }
@@ -25,12 +25,16 @@ export interface State {
 	epoch: number;
 	items: Item[];
 	running: ToolCall[];
+	/** The part of the reply being written now. */
+	writing: string;
 	startedAt: number | null;
 }
 
 export type Action =
 	| { type: "add"; item: NewItem }
 	| { type: "send"; text: string; at: number }
+	| { type: "progress"; text: string }
+	| { type: "said"; text: string }
 	| { type: "tool-start"; call: ToolCall }
 	| { type: "tool-end"; result: ToolResult }
 	| { type: "finish" }
@@ -47,7 +51,7 @@ function add(state: State, ...items: NewItem[]): State {
 
 function fresh(epoch: number): State {
 	return add(
-		{ epoch, items: [], running: [], startedAt: null },
+		{ epoch, items: [], running: [], writing: "", startedAt: null },
 		{ kind: "header" },
 	);
 }
@@ -68,6 +72,13 @@ export function reduce(state: State, action: Action): State {
 				...add(state, { kind: "user", text: action.text }),
 				startedAt: action.at,
 			};
+		case "progress":
+			return { ...state, writing: action.text };
+		case "said":
+			return add(
+				{ ...state, writing: "" },
+				{ kind: "assistant", text: action.text },
+			);
 		case "tool-start":
 			return { ...state, running: [...state.running, action.call] };
 		case "tool-end": {
@@ -80,10 +91,13 @@ export function reduce(state: State, action: Action): State {
 			);
 		}
 		case "finish":
-			return { ...state, running: [], startedAt: null };
+			return { ...state, running: [], writing: "", startedAt: null };
 		case "stop":
 			return add(
-				{ ...state, running: [], startedAt: null },
+				{ ...state, running: [], writing: "", startedAt: null },
+				...(state.writing
+					? [{ kind: "assistant" as const, text: state.writing }]
+					: []),
 				...state.running.map((call) => ({
 					kind: "tool" as const,
 					call,

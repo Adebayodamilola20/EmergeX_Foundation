@@ -4,17 +4,20 @@ import { AppText, WarningText } from "../../components/primitives/index.js";
 import { layout } from "../editor.js";
 import type { ApprovalAnswer, ToolCall } from "../engine.js";
 import { describeTool } from "../format.js";
-import { ACCENT } from "../theme.js";
+import { Choices } from "./Choices.js";
 import { Diff } from "./ToolRow.js";
 
-export const CHOICES: { answer: ApprovalAnswer; label: string }[] = [
-	{ answer: "yes", label: "Yes" },
-	{
-		answer: "always",
-		label: "Always yes for this kind of action",
-	},
-	{ answer: "no", label: "No" },
-];
+export const ANSWERS: ApprovalAnswer[] = ["yes", "always", "no"];
+
+function labels(call: ToolCall): string[] {
+	return [
+		"Yes",
+		call.name === "run_command"
+			? "Yes, and always allow this exact command"
+			: "Yes, and allow all edits from now on",
+		"No",
+	];
+}
 
 const MAX_TITLE_ROWS = 4;
 /** Rows needed for everything here except the diff. */
@@ -49,16 +52,8 @@ export function Approval({ call, selected, width, height }: Props) {
 				<WarningText>{`${hidden} more lines not shown`}</WarningText>
 			)}
 			<Diff call={call} maxLines={Math.max(2, height - OTHER_ROWS)} />
-			<Box flexDirection="column" marginTop={1}>
-				{CHOICES.map((c, i) => (
-					<AppText
-						key={c.answer}
-						bold={i === selected}
-						color={i === selected ? ACCENT : undefined}
-					>
-						{`${i === selected ? ">" : " "} ${i + 1}. ${c.label}`}
-					</AppText>
-				))}
+			<Box marginTop={1}>
+				<Choices labels={labels(call)} selected={selected} />
 			</Box>
 		</Box>
 	);

@@ -31,8 +31,18 @@ export function useConversation(engine: Engine, notices: string[]) {
 				await engine.send(
 					text,
 					{
-						onText: live((t) =>
-							dispatch({ type: "add", item: { kind: "assistant", text: t } }),
+						onText: live((t) => dispatch({ type: "said", text: t })),
+						onTextProgress: live((t) =>
+							dispatch({ type: "progress", text: t }),
+						),
+						onNotice: live((t) =>
+							dispatch({ type: "add", item: { kind: "notice", text: t } }),
+						),
+						onToolDenied: live((call) =>
+							dispatch({
+								type: "add",
+								item: { kind: "tool", call, status: "denied" },
+							}),
 						),
 						onToolStart: live((call) => dispatch({ type: "tool-start", call })),
 						onToolEnd: live((result) => dispatch({ type: "tool-end", result })),

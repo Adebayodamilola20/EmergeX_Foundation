@@ -6,8 +6,10 @@ const VERBS: Record<string, string> = {
 	read_file: "Read",
 	write_file: "Write",
 	edit_file: "Edit",
+	append_file: "Add to",
 	list_files: "List",
 	run_command: "Run",
+	search: "Search",
 	web_search: "Search",
 	web_fetch: "Fetch",
 };
@@ -18,7 +20,9 @@ export function describeTool(call: ToolCall): { verb: string; target: string } {
 	const { path, command, query, url } = call.args;
 	const words = call.name.replace(/_/g, " ");
 	return {
-		verb: VERBS[call.name] ?? words.charAt(0).toUpperCase() + words.slice(1),
+		verb: call.args.replaces
+			? "Replace"
+			: (VERBS[call.name] ?? words.charAt(0).toUpperCase() + words.slice(1)),
 		target: (str(path) || str(command) || str(query) || str(url)).replace(
 			/\s*\n\s*/g,
 			" ",
@@ -39,7 +43,7 @@ export function diffOf(call: ToolCall): DiffLine[] {
 					.split("\n")
 					.map((text) => ({ sign, text }))
 			: [];
-	if (call.name === "edit_file") {
+	if (call.name === "edit_file" || call.name === "append_file") {
 		return [...lines("-", call.args.oldText), ...lines("+", call.args.newText)];
 	}
 	return call.name === "write_file" ? lines("+", call.args.content) : [];

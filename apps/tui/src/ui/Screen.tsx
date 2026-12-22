@@ -1,10 +1,16 @@
 import { Static, useApp, useInput, useStdout } from "ink";
-import React, { useEffect, useRef, useState } from "react";
+import React, {
+	useEffect,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from "react";
 import { Stack } from "../components/primitives/index.js";
 import { HELP, matchCommands } from "./commands.js";
-import { Approval, CHOICES } from "./components/Approval.js";
+import { ANSWERS, Approval } from "./components/Approval.js";
 import { Composer } from "./components/Composer.js";
 import { Footer } from "./components/Footer.js";
+import { ModelPicker } from "./components/ModelPicker.js";
 import { TranscriptItem } from "./components/TranscriptItem.js";
 import type { HeaderInfo } from "./components/Welcome.js";
 import { Working } from "./components/Working.js";
@@ -24,14 +30,32 @@ interface Props {
 	engine: Engine;
 	header: HeaderInfo;
 	notices?: string[];
+	/** Settles when the engine is ready, or explains why it isn't. */
+	startup?: Promise<void>;
 }
 
-export function Screen({ engine, header, notices = [] }: Props) {
+export function Screen({ engine, header, notices = [], startup }: Props) {
 	const { exit } = useApp();
 	const { stdout } = useStdout();
 	const chat = useConversation(engine, notices);
 	const { state, approval } = chat;
 	const busy = state.startedAt !== null;
+	const label = useSyncExternalStore(engine.subscribe, () => engine.label);
+
+	const { add } = chat;
+	const report = (err: unknown) =>
+		add({
+			kind: "error",
+			text: err instanceof Error ? err.message : String(err),
+		});
+	useEffect(() => {
+		startup?.catch((err: Error) => add({ kind: "error", text: err.message }));
+	}, [startup, add]);
+
+	const [picker, setPicker] = useState<{
+		all: string[];
+		current: string;
+	} | null>(null);
 
 	const [columns, setColumns] = useState(stdout.columns || 80);
 	const [height, setHeight] = useState(stdout.rows || 24);
@@ -104,12 +128,49 @@ export function Screen({ engine, header, notices = [] }: Props) {
 		else if (name === "clear") {
 			stdout.write(CLEAR_SCREEN);
 			chat.clear();
-		} else {
+		} else if (name === "model") void openPicker();
+		else {
 			chat.add({
 				kind: "notice",
 				text: `There's no /${name} command. Type / to see them all.`,
 			});
 		}
+	}
+
+	async function openPicker() {
+		if (!engine.models) {
+			return add({ kind: "notice", text: "The preview has no models." });
+		}
+		try {
+			const models = await engine.models();
+			if (models.all.length === 0) {
+				return add({
+					kind: "notice",
+					text: "Ollama has no chat models yet. Install one with `ollama pull`.",
+				});
+			}
+			if (chat.isBusy()) return;
+			select(Math.max(0, models.all.indexOf(models.current)));
+			setPicker(models);
+		} catch (err) {
+			report(err);
+		}
+	}
+
+	/** Shared keys for lists. Returns the chosen row, or null if none yet. */
+	function choose(
+		count: number,
+		input: string,
+		key: { upArrow: boolean; downArrow: boolean; return: boolean },
+	): number | null {
+		const now = selectedRef.current;
+		if (key.upArrow) select((now + count - 1) % count);
+		else if (key.downArrow) select((now + 1) % count);
+		else if (key.return) return now;
+		else if (/^[1-9]$/.test(input) && Number(input) <= count) {
+			return Number(input) - 1;
+		}
+		return null;
 	}
 
 	function submit() {
@@ -140,6 +201,7 @@ export function Screen({ engine, header, notices = [] }: Props) {
 
 		if (key.ctrl && input === "c") {
 			if (chat.stop()) return;
+			if (picker) return setPicker(null);
 			if (d.text) return setDraft(edit.EMPTY);
 			if (exitArmed) return exit();
 			return setExitArmed(true);
@@ -148,15 +210,21 @@ export function Screen({ engine, header, notices = [] }: Props) {
 
 		if (approval) {
 			if (Date.now() - approval.askedAt < APPROVAL_GUARD_MS) return;
-			const last = CHOICES.length - 1;
-			const now = selectedRef.current;
-			if (key.upArrow) return select(now === 0 ? last : now - 1);
-			if (key.downArrow) return select(now === last ? 0 : now + 1);
-			if (key.return)
-				return approval.answer(CHOICES[selectedRef.current].answer);
 			if (key.escape) return approval.answer("no");
-			const choice = CHOICES[Number(input) - 1];
-			if (choice) approval.answer(choice.answer);
+			const picked = choose(ANSWERS.length, input, key);
+			if (picked !== null) approval.answer(ANSWERS[picked]);
+			return;
+		}
+
+		if (picker) {
+			if (key.escape) return setPicker(null);
+			const picked = choose(picker.all.length, input, key);
+			if (picked === null) return;
+			setPicker(null);
+			const name = picker.all[picked];
+			if (name === picker.current) return;
+			add({ kind: "notice", text: `Now using ${name}.` });
+			engine.setModel?.(name).catch(report);
 			return;
 		}
 
@@ -201,7 +269,10 @@ export function Screen({ engine, header, notices = [] }: Props) {
 			else if (input === "u") setDraft(edit.deleteTo(d, edit.lineStart));
 			else if (input === "k") setDraft(edit.deleteTo(d, edit.lineEnd));
 			else if (input === "w") setDraft(edit.deleteTo(d, edit.wordLeft));
-			else if (input === "d" && !d.text) exit();
+			else if (input === "d" && !d.text) {
+				chat.stop();
+				exit();
+			}
 			return;
 		}
 		if (key.meta) {
@@ -220,9 +291,11 @@ export function Screen({ engine, header, notices = [] }: Props) {
 		? "ctrl+c again to exit"
 		: approval
 			? "enter to choose, esc for no"
-			: busy
-				? "esc to stop"
-				: "/ for commands";
+			: picker
+				? "enter to choose, esc to close"
+				: busy
+					? "esc to stop"
+					: "/ for commands";
 
 	return (
 		<>
@@ -246,10 +319,23 @@ export function Screen({ engine, header, notices = [] }: Props) {
 					/>
 				) : (
 					state.startedAt !== null && (
-						<Working running={state.running} startedAt={state.startedAt} />
+						<Working
+							running={state.running}
+							startedAt={state.startedAt}
+							writing={state.writing}
+							width={width - 4}
+						/>
 					)
 				)}
-				{!approval && (
+				{picker && !approval && (
+					<ModelPicker
+						models={picker.all}
+						current={picker.current}
+						selected={selected}
+						width={width - 4}
+					/>
+				)}
+				{!approval && !picker && (
 					<Composer
 						draft={draft}
 						commands={commands}
@@ -257,7 +343,7 @@ export function Screen({ engine, header, notices = [] }: Props) {
 						width={width - 4}
 					/>
 				)}
-				<Footer left={engine.label} right={hint} />
+				<Footer left={label} right={hint} />
 			</Stack>
 		</>
 	);

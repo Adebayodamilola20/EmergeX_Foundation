@@ -173,6 +173,9 @@ describe("preview engine", () => {
 			"x",
 			{
 				onText() {},
+				onTextProgress() {},
+				onNotice() {},
+				onToolDenied() {},
 				onToolStart: (c) => tools.push(c.name),
 				onToolEnd() {},
 				askApproval: async () => answer,

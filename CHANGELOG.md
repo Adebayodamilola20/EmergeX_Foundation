@@ -11,11 +11,25 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - feat: ExtensionCrafter — autonomous source-to-extension agent (#1254)
 
+### Added
+- **The new TUI talks to local Ollama models** - It uses the most recently changed chat model unless `--model` or `/model` says otherwise, and remembers the `/model` choice in `~/.emergex/tui.json`. The model loads while the opening screen is up, and replies appear as they are written. It can list, search and read files on its own; every edit and command asks first. Edits that would introduce a syntax error in JS, TS or JSON are refused, paths outside the project are refused, and esc or closing the terminal stops running commands. Each model reply is held to a JSON schema, because the 14B model tested would otherwise announce a step and stop. The code is in `apps/tui/src/local/`, separate from `packages/emergex/agent.ts`. `--preview` opens the scripted sample instead. Not supported yet: OpenRouter, `--resume`, `--name`, `--yes` and `--infinite`.
+- **Known issue** - In one of about 50 test launches through `emergex` with the Ollama engine, the TUI opened but ignored the keyboard, including ctrl+c. It could not be reproduced and the cause is not known. Closing the terminal ends it cleanly.
+
+### Changed
+- **TUI redesigned from scratch** - `bun run tui` now opens straight to a prompt: a five second EMERGEX loading screen (any key skips it), then a welcome panel, one conversation, a boxed input and one footer line. Removed onboarding questions, profile and guest details, tabs, the mode row, the boxed status bar and the shortcut row. It draws in the normal terminal buffer, so scrollback and copy work. The new code is in `apps/tui/src/ui/`. The previous UI is still in `apps/tui/src/app.tsx` but is no longer launched. `emergex` no longer clears the terminal or prints a banner first, and it now opens in the folder you ran it from instead of its own install folder.
+
 ### CI
 - **Test step scoped to source** - The `Test` job ran a bare `bun test` from the repo root, which collected the 44 fixture suites under `benchmarks/categories/*/tests/`. Those import their subject from `WORK_DIR` (model-generated code) and fail by design when it is absent, so CI reported 438 failures on every run and could never pass regardless of the change under test. `npm test` is now `bun test packages apps`, benchmark fixtures moved to `bun run test:benchmarks`, and `benchmarks/README.md` documents the split. (#3)
 - ci: add check:harness scoped typecheck for harness entrypoints (#1227)
 - ci: block merge conflict markers in TS/TSX sources (#1226)
 - docs: add harness smoke quick start path and CI smoke job (#1228)
+
+### Fixed
+- **`bun run dev` crashed with `spawn pnpm ENOENT`** - `@types/node` was missing from `devDependencies`, so Next.js tried to install it automatically. It picks a package manager from the lockfile, found a stale `pnpm-lock.yaml` next to `bun.lock`, and spawned `pnpm`, which is not installed. Added `@types/node`, and removed `pnpm-lock.yaml` and `pnpm-workspace.yaml`: nothing in the repository referenced pnpm, every CI workflow runs `bun install`, and `package.json` already declares `workspaces`. `next dev` now starts in ~650ms.
+- **Onboarding showed an empty question on first run** - The splash timer in `apps/tui/src/app.tsx` switched to the onboarding view without loading a question. The init path deliberately skips the view switch while the splash is up and leaves the transition to that timer, so `currentOnboardingQuestion` stayed `null` and `OnboardingScreen` mounted with an empty bordered box above "Type your answer and press Enter". Every first-run user was asked to answer a question that was never displayed. The timer now loads the first question and seeds the step list before switching views.
+
+### Changed
+- **Header is no longer colourised** - `apps/tui/src/components/header.tsx` used `ink-gradient` rainbow text for the wordmark, an animated `RainbowBorder`, a colour-cycling `PulseLogo` and a per-character glow on the tagline; `FancyHeader` stacked eight more gradients. `Header`, `CompactHeader` and `FancyHeader` now render in a single uniform colour by setting no `color` prop at all, so they inherit the terminal's own foreground. No `color="white"` is used: that looks right on a dark theme only, and is banned by the TUI colour rules in `CLAUDE.md`. This also removes the `#8000FF` / `#BF00FF` / `#FF00BF` violet and pink values from the header path, which violated the no-purple rule, and drops four animation timers that were repainting the header while idle.
 
 ### Fixed
 - **shellSplit empty arguments** - `packages/tools/shell-escape.ts` emitted a token only when it had accumulated characters, so an explicitly quoted empty argument was dropped: `shellSplit("cmd a '' b")` returned `["cmd", "a", "b"]`. `buildCommand` and `shellSplit` now round-trip, which stops the silent positional shift that turned `cmd --flag '' file.txt` into `cmd --flag file.txt`. (#1)

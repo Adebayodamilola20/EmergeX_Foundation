@@ -1,77 +1,44 @@
 /**
- * emergex Code - Animated Header Component
+ * emergex Code - Header Component
  *
- * Features:
- * - Gradient text for "emergex"
- * - Pulsing "8" logo when idle
- * - Rainbow border animation
+ * Renders in a single uniform colour: the terminal's own foreground.
+ *
+ * Deliberately not colourised. No `color` prop is set on the text or the
+ * border, so the header inherits whatever foreground the user's theme
+ * provides and stays legible on dark, light and Solarized terminals alike.
+ * `color="white"` would achieve the same look on a dark theme only, and is
+ * banned by the TUI colour rules in CLAUDE.md for exactly that reason.
  */
 
-import React, { useState, useEffect } from "react";
-import { Box, Text } from "ink";
-import Gradient from "ink-gradient";
-import { PulseLogo, AnimatedWordmark } from "./pulse-logo.js";
-import { RainbowBorder, AnimatedSeparator } from "./rainbow-border.js";
-import { AppText, MutedText, Inline } from './primitives/index.js';
+import React from "react";
+import { Box } from "ink";
+import { AppText, Inline } from './primitives/index.js';
 
 interface HeaderProps {
   isProcessing?: boolean;
+  /** Accepted for call-site compatibility. The header no longer animates. */
   showAnimations?: boolean;
   updateAvailable?: { latest: string; current: string } | null;
 }
 
-export function Header({ isProcessing = false, showAnimations = true, updateAvailable }: HeaderProps) {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    // Trigger mount animation
-    const timeout = setTimeout(() => setMounted(true), 100);
-    return () => clearTimeout(timeout);
-  }, []);
-
-  if (!mounted && showAnimations) {
-    return (
-      <Box paddingX={1} marginBottom={1}>
-        <MutedText>
-          Loading...
-        </MutedText>
-      </Box>
-    );
-  }
-
+export function Header({ updateAvailable }: HeaderProps) {
   return (
-    <RainbowBorder
-      animate={showAnimations}
-      colorPalette="neon"
-      speed={200}
-      borderStyle="round"
-    >
+    <Box borderStyle="round" paddingX={1}>
       <Inline gap={1}>
-        {/* Animated emergex logo */}
-        <Box>
-          <PulseLogo isIdle={!isProcessing} isProcessing={isProcessing} />
-          <Gradient name="rainbow">
-            <AppText bold>mergeX</AppText>
-          </Gradient>
-        </Box>
+        <AppText bold>EmergeX</AppText>
+        <AppText>Code</AppText>
+        <AppText>│</AppText>
+        <AppText>{BRAND_TAGLINE}</AppText>
 
-        {/* Separator */}
-        <MutedText> Code</MutedText>
-
-        <MutedText>│</MutedText>
-
-        {/* Tagline with subtle animation */}
-        <TaglineText animate={showAnimations} />
-
-        {/* Update notification */}
+        {/* Update notification stays yellow: it is a signal, not decoration */}
         {updateAvailable && (
           <>
-            <MutedText>│</MutedText>
-            <AppText color="yellow"> ↑ v{updateAvailable.latest}</AppText>
+            <AppText>│</AppText>
+            <AppText color="yellow">↑ v{updateAvailable.latest}</AppText>
           </>
         )}
       </Inline>
-    </RainbowBorder>
+    </Box>
   );
 }
 
@@ -79,144 +46,43 @@ export function Header({ isProcessing = false, showAnimations = true, updateAvai
 const BRAND_TAGLINE = "The Infinite Gentleman";
 const BRAND_DESCRIPTION = "Never hit usage caps again";
 
-// Animated tagline component
-interface TaglineTextProps {
-  animate?: boolean;
-}
-
-function TaglineText({ animate = true }: TaglineTextProps) {
-  const [glowIndex, setGlowIndex] = useState(-1);
-  const text = BRAND_TAGLINE;
-
-  useEffect(() => {
-    if (!animate) return;
-
-    const interval = setInterval(() => {
-      setGlowIndex((prev) => {
-        if (prev >= text.length + 5) return -5;
-        return prev + 1;
-      });
-    }, 80);
-
-    return () => clearInterval(interval);
-  }, [animate]);
-
-  if (!animate) {
-    return (
-      <MutedText>
-        {text}
-      </MutedText>
-    );
-  }
-
-  return (
-    <Box>
-      {text.split("").map((char, index) => {
-        const distance = Math.abs(index - glowIndex);
-        const color =
-          distance === 0
-            ? undefined
-            : distance <= 1
-            ? "cyan"
-            : distance <= 3
-            ? "blue"
-            : undefined;
-        const dimColor = distance > 3;
-        const bold = distance === 0;
-
-        return (
-          <Text key={index} color={color} dimColor={dimColor} bold={bold}>
-            {char}
-          </Text>
-        );
-      })}
-    </Box>
-  );
-}
-
 // Compact header for minimal mode
-export function CompactHeader({ isProcessing = false }: HeaderProps) {
+export function CompactHeader({}: HeaderProps) {
   return (
-    <Box paddingX={1} marginBottom={1} borderStyle="single" borderColor="cyan">
-      <AnimatedWordmark isProcessing={isProcessing} />
-      <MutedText> Code</MutedText>
+    <Box paddingX={1} marginBottom={1} borderStyle="single">
+      <AppText bold>EmergeX</AppText>
+      <AppText> Code</AppText>
     </Box>
   );
 }
 
 // Fancy header with ASCII art
-export function FancyHeader({ isProcessing = false }: HeaderProps) {
-  const [colorIndex, setColorIndex] = useState(0);
-  const colors = ["#FF6B6B", "#4ECDC4", "#45B7D1", "#96CEB4", "#FFEAA7", "#DDA0DD"];
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setColorIndex((prev) => (prev + 1) % colors.length);
-    }, 300);
-    return () => clearInterval(interval);
-  }, []);
+export function FancyHeader({}: HeaderProps) {
+  const banner = [
+    "\u2554\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2557",
+    "  \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2588\u2557   \u2588\u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2557  \u2588\u2588\u2588\u2588\u2588\u2588\u2557 \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2557  \u2588\u2588\u2557  ",
+    " \u2588\u2588\u2554\u2550\u2550\u2550\u2550\u255d\u2588\u2588\u2588\u2588\u2557 \u2588\u2588\u2588\u2588\u2551\u2588\u2588\u2554\u2550\u2550\u2550\u2550\u255d\u2588\u2588\u2554\u2550\u2550\u2588\u2588\u2557\u2588\u2588\u2554\u2550\u2550\u2550\u2550\u255d \u2588\u2588\u2554\u2550\u2550\u2550\u2550\u255d\u255a\u2588\u2588\u2557\u2588\u2588\u2554\u255d ",
+    " \u2588\u2588\u2588\u2588\u2588\u2557  \u2588\u2588\u2554\u2588\u2588\u2588\u2588\u2554\u2588\u2588\u2551\u2588\u2588\u2588\u2588\u2588\u2557  \u2588\u2588\u2588\u2588\u2588\u2588\u2554\u255d\u2588\u2588\u2551  \u2588\u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2557   \u255a\u2588\u2588\u2588\u2554\u255d  ",
+    " \u2588\u2588\u2554\u2550\u2550\u255d  \u2588\u2588\u2551\u255a\u2588\u2588\u2554\u255d\u2588\u2588\u2551\u2588\u2588\u2554\u2550\u2550\u255d  \u2588\u2588\u2554\u2550\u2550\u2588\u2588\u2557\u2588\u2588\u2551   \u2588\u2588\u2551\u2588\u2588\u2554\u2550\u2550\u255d   \u2588\u2588\u2554\u2588\u2588\u2557 ",
+    " \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2551 \u255a\u2550\u255d \u2588\u2588\u2551\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2551  \u2588\u2588\u2551\u255a\u2588\u2588\u2588\u2588\u2588\u2588\u2554\u255d\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2554\u255d \u2588\u2588\u2557 ",
+    "  \u255a\u2550\u2550\u2550\u2550\u2550\u2550\u255d\u255a\u2550\u255d     \u255a\u2550\u255d\u255a\u2550\u2550\u2550\u2550\u2550\u2550\u255d\u255a\u2550\u255d  \u255a\u2550\u255d \u255a\u2550\u2550\u2550\u2550\u2550\u255d \u255a\u2550\u2550\u2550\u2550\u2550\u2550\u255d\u255a\u2550\u255d  \u255a\u2550\u255d  ",
+    "\u255a\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u255d",
+  ];
 
   return (
     <Box flexDirection="column" marginBottom={1}>
-      <RainbowBorder animate colorPalette="neon">
+      <Box borderStyle="round" paddingX={1}>
         <Box flexDirection="column" alignItems="center" paddingX={2}>
-          <Gradient name="rainbow">
-            <Text bold>
-              ╔══════════════════════════════════════════════════════════════════╗
-            </Text>
-          </Gradient>
-          <Box>
-            <Gradient name="cristal">
-              <Text bold>
-                {"  "}███████╗███╗   ███╗███████╗██████╗  ██████╗ ███████╗██╗  ██╗{"  "}
-              </Text>
-            </Gradient>
-          </Box>
-          <Box>
-            <Gradient name="teen">
-              <Text bold>
-                {" "}██╔════╝████╗ ████║██╔════╝██╔══██╗██╔════╝ ██╔════╝╚██╗██╔╝{" "}
-              </Text>
-            </Gradient>
-          </Box>
-          <Box>
-            <Gradient name="mind">
-              <Text bold>
-                {" "}█████╗  ██╔████╔██║█████╗  ██████╔╝██║  ███╗█████╗   ╚███╔╝ {" "}
-              </Text>
-            </Gradient>
-          </Box>
-          <Box>
-            <Gradient name="morning">
-              <Text bold>
-                {" "}██╔══╝  ██║╚██╔╝██║██╔══╝  ██╔══██╗██║   ██║██╔══╝   ██╔██╗ {" "}
-              </Text>
-            </Gradient>
-          </Box>
-          <Box>
-            <Gradient name="vice">
-              <Text bold>
-                {" "}███████╗██║ ╚═╝ ██║███████╗██║  ██║╚██████╔╝███████╗██╔╝ ██╗{" "}
-              </Text>
-            </Gradient>
-          </Box>
-          <Box>
-            <Gradient name="passion">
-              <Text bold>
-                {"  "}╚══════╝╚═╝     ╚═╝╚══════╝╚═╝  ╚═╝ ╚═════╝ ╚══════╝╚═╝  ╚═╝{"  "}
-              </Text>
-            </Gradient>
-          </Box>
-          <Gradient name="rainbow">
-            <Text bold>
-              ╚══════════════════════════════════════════════════════════════════╝
-            </Text>
-          </Gradient>
-          <MutedText>
+          {banner.map((line, index) => (
+            <AppText key={index} bold>
+              {line}
+            </AppText>
+          ))}
+          <AppText>
             {BRAND_TAGLINE} | {BRAND_DESCRIPTION}
-          </MutedText>
+          </AppText>
         </Box>
-      </RainbowBorder>
+      </Box>
     </Box>
   );
 }

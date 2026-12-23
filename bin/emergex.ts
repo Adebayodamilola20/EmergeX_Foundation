@@ -763,10 +763,6 @@ async function spawnPet(sessionId?: string) {
 }
 
 async function tuiCommand(args: string[]) {
-	// Clear screen before launch to prevent overlapping with previous terminal output
-	process.stdout.write("\x1Bc");
-	console.log(BANNER);
-
 	// Auto-spawn pet unless --no-pet
 	const noPet = args.includes("--no-pet");
 	const filteredArgs = args.filter((a) => a !== "--no-pet" && a !== "--pet");
@@ -775,15 +771,13 @@ async function tuiCommand(args: string[]) {
 		await spawnPet();
 	}
 
-	console.log("Launching TUI...\n");
-
 	const { spawn } = await import("node:child_process");
 	const tuiPath = path.join(__dirname, "../apps/tui/src/index.tsx");
 
 	// Pass --name and --resume flags through to TUI
 	const proc = spawn("bun", ["run", tuiPath, ...filteredArgs], {
 		stdio: "inherit",
-		cwd: path.join(__dirname, ".."),
+		cwd: process.cwd(),
 	});
 
 	proc.on("exit", (code) => process.exit(code || 0));
@@ -1566,7 +1560,7 @@ async function sessionCommand(args: string[]) {
 			const tuiPath = path.join(__dirname, "../apps/tui/src/index.tsx");
 			const proc = spawn("bun", ["run", tuiPath, "--resume", nameOrId], {
 				stdio: "inherit",
-				cwd: path.join(__dirname, ".."),
+				cwd: process.cwd(),
 			});
 			proc.on("exit", (code) => process.exit(code || 0));
 			break;

@@ -1018,6 +1018,19 @@ export function App({
 			const timer = setTimeout(() => {
 				// Transition to either onboarding or chat after splash
 				if (onboardingManager.needsOnboarding()) {
+					// Load the first question before showing the screen. The init
+					// path deliberately skips the view switch while the splash is
+					// up and leaves the transition to this timer, so without this
+					// the screen mounts with currentOnboardingQuestion still null
+					// and renders an empty box above "Type your answer".
+					const question = onboardingManager.getNextQuestion();
+					if (question) {
+						setCurrentOnboardingQuestion(question.question);
+						setOnboardingSteps([
+							{ question: question.question, status: "active" },
+						]);
+						setOnboardingStepIndex(0);
+					}
 					setViewMode("onboarding");
 				} else {
 					setViewMode("chat");

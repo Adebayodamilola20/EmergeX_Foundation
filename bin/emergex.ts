@@ -9,7 +9,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-const VERSION = "0.0.1";
+const VERSION = "0.0.2";
 const BANNER = `
 ╔══════════════════════════════════════════════════════════════════╗
 ║                                                                  ║
